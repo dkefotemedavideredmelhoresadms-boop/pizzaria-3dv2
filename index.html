@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pizzaria Security v2</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
+        #ui { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: space-around; pointer-events: none; }
+        .btn { 
+            width: 70px; height: 70px; background: rgba(50, 50, 50, 0.8); 
+            color: white; border: 2px solid #777; border-radius: 10px; 
+            pointer-events: auto; font-size: 12px;
+        }
+        #cam-overlay { 
+            position: absolute; top: 10px; left: 10px; color: red; 
+            display: none; font-weight: bold; text-shadow: 2px 2px #000;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cam-overlay">CAM 01 - SALÃO PRINCIPAL</div>
+
+    <div id="ui">
+        <button class="btn" id="btn-left">ESQUERDA</button>
+        <button class="btn" id="btn-cam">CÂMERAS</button>
+        <button class="btn" id="btn-right">DIREITA</button>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'https://cdn.skypack.dev/three@0.136.0';
+
+        // CONFIGURAÇÃO DA CENA
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // ILUMINAÇÃO (Lanterna do Segurança)
+        const flashlight = new THREE.SpotLight(0xffffff, 1, 15, Math.PI / 6);
+        flashlight.position.set(0, 1.5, 0);
+        scene.add(flashlight);
+        scene.add(flashlight.target);
+
+        // CRIANDO A SALA (Piso, Paredes e Teto)
+        const textureLoader = new THREE.TextureLoader();
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        
+        // Sala de Segurança (Cubo invertido para estarmos dentro dele)
+        const roomGeo = new THREE.BoxGeometry(10, 5, 10);
+        const room = new THREE.Mesh(roomGeo, new THREE.MeshStandardMaterial({ color: 0x222222, side: THREE.BackSide }));
+        room.position.y = 2.5;
+        scene.add(room);
+
+        // Mesa
+        const deskGeo = new THREE.BoxGeometry(3, 0.1, 1.5);
+        const desk = new THREE.Mesh(deskGeo, wallMat);
+        desk.position.set(0, 0.8, -4);
+        scene.add(desk);
+
+        camera.position.set(0, 1.6, -3.5);
+
+        // LÓGICA DE INTERAÇÃO
+        let isCamMode = false;
+        const btnCam = document.getElementById('btn-cam');
+        const overlay = document.getElementById('cam-overlay');
+
+        btnCam.onclick = () => {
+            isCamMode = !isCamMode;
+            if(isCamMode) {
+                camera.position.set(0, 4, 4); // Visão de cima do salão
+                camera.lookAt(0, 0, 0);
+                overlay.style.display = 'block';
+            } else {
+                camera.position.set(0, 1.6, -3.5); // Volta para a mesa
+                camera.rotation.set(0, 0, 0);
+                overlay.style.display = 'none';
+            }
+        };
+
+        // Rotação suave com botões
+        let rotY = 0;
+        document.getElementById('btn-left').ontouchstart = () => rotY = 0.03;
+        document.getElementById('btn-right').ontouchstart = () => rotY = -0.03;
+        document.getElementById('btn-left').ontouchend = () => rotY = 0;
+        document.getElementById('btn-right').ontouchend = () => rotY = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if(!isCamMode) {
+                camera.rotation.y += rotY;
+                // Faz a lanterna seguir a câmera
+                flashlight.position.copy(camera.position);
+                const targetPos = new THREE.Vector3(0, 0, -1);
+                targetPos.applyQuaternion(camera.quaternion);
+                targetPos.add(camera.position);
+                flashlight.target.position.copy(targetPos);
+            }
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
